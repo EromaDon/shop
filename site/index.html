@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ultra Mega Super Shop — Single File</title>
+  <style>
+    :root {
+      --cyan: #00ffff;
+      --fuchsia: #ff00ff;
+      --bg1: #0a0a0a;
+      --text: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: Arial, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", sans-serif;
+      color: var(--text);
+      background: linear-gradient(135deg, rgba(255,0,255,0.7), rgba(0,255,255,0.7));
+      background-attachment: fixed;
+    }
+    header {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(0,0,0,0.85);
+      padding: 14px 16px;
+      box-shadow: 0 0 20px var(--cyan);
+    }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 0 12px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .title { font-weight: 900; letter-spacing: .2em; text-transform: uppercase; font-size: 22px; }
+    .pill {
+      background: rgba(0,0,0,.45);
+      border: 1px solid rgba(0,255,255,.4);
+      border-radius: 999px; padding: 6px 10px; font-size: 14px;
+    }
+    .btn { cursor: pointer; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; color: #000; background: var(--fuchsia); transition: .2s; }
+    .btn:hover { background: var(--cyan); box-shadow: 0 0 15px var(--cyan), 0 0 25px var(--fuchsia); }
+    .ghost { background: rgba(255,255,255,.08); color: #fff; }
+    nav { display: flex; justify-content: center; gap: 10px; padding: 12px; background: rgba(255,255,255,.1); flex-wrap: wrap; }
+    nav .tab { color: #fff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.25); border-radius: 10px; padding: 8px 12px; font-weight: 700; cursor: pointer; }
+    nav .tab.active { background: rgba(255,255,255,.2); }
+
+    .section { padding: 20px 0 28px; }
+    .card { background: rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 14px; box-shadow: 0 0 10px rgba(0,0,0,.6); }
+    .neon { box-shadow: 0 0 15px rgba(0,255,255,.45); }
+
+    .grid { display: grid; gap: 16px; }
+    .cols-2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .cols-3 { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    .cols-4 { grid-template-columns: repeat(4, minmax(0,1fr)); }
+    @media (max-width: 1024px){ .cols-4{ grid-template-columns: repeat(3, minmax(0,1fr)); } }
+    @media (max-width: 768px){ .cols-3, .cols-4{ grid-template-columns: repeat(2, minmax(0,1fr)); } }
+    @media (max-width: 520px){ .cols-2, .cols-3, .cols-4{ grid-template-columns: 1fr; } }
+
+    .product img { width: 100%; height: 160px; object-fit: cover; border-radius: 12px; }
+    .muted { opacity: .7; }
+
+    footer { text-align: center; padding: 22px; background: rgba(0,0,0,.85); margin-top: 30px; }
+    input[type="text"], input[type="number"], select {
+      background: rgba(0,0,0,.55);
+      border: 1px solid rgba(255,255,255,.25);
+      color: #fff; border-radius: 10px; padding: 10px 12px;
+    }
+    input[type="range"] { width: 220px; }
+    .row-gap { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .chip { display:inline-block; padding:4px 8px; border-radius:999px; background: rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18); font-size:12px; }
+    .danger { color: #ff7a7a; }
+    .success { color: #7affb1; }
+    .cyan { color: #7af7ff; }
+    .right { margin-left: auto; }
+    .center { text-align: center; }
+    .hidden { display: none !important; }
+    .link { color: #fff; text-decoration: none; border-bottom: 1px dashed rgba(255,255,255,.5); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="row">
+        <div class="title">Ultra Mega Super Shop</div>
+        <div class="pill" id="header-balance">Баланс: 0 Coins (~0 ₸)</div>
+        <button class="btn" id="resetAll" title="Сбросить localStorage">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <nav>
+    <button class="tab active" data-tab="home">Главное</button>
+    <button class="tab" data-tab="catalog">Каталог</button>
+    <button class="tab" data-tab="tasks">Задания</button>
+    <button class="tab" data-tab="wallet">Кошелёк</button>
+    <button class="tab" data-tab="orders">Покупки</button>
+    <button class="tab" data-tab="about">Контакты</button>
+  </nav>
+
+  <main class="wrap">
+    <section id="view-home" class="section"></section>
+    <section id="view-catalog" class="section hidden"></section>
+    <section id="view-tasks" class="section hidden"></section>
+    <section id="view-wallet" class="section hidden"></section>
+    <section id="view-orders" class="section hidden"></section>
+    <section id="view-about" class="section hidden"></section>
+  </main>
+
+  <footer>© 2025 Ultra Mega Super Shop. Все права защищены.</footer>
+
+<script>
+(function(){
+  // ================== State & Constants ==================
+  const LS = {
+    BALANCE: 'umss_balance_v1',
+    CART: 'umss_cart_v1',
+    TX: 'umss_tx_v1',
+    TASKS: 'umss_tasks_v1',
+    ORDERS: 'umss_orders_v1',
+    EXCHANGE: 'umss_exchange_v1',
+  };
+
+  const DEFAULT_EXCHANGE = { coinsPerKZT: 5 }; // 1 ₸ = 5 Coins
+
+  const CATEGORIES = ['Кроссовки','Наушники','Периферия','Мониторы','Ноутбуки','Телефоны','Игры / Донат','Аксессуары'];
+
+  const PRODUCTS = [
+    { id:'p1', name:'Супер Кроссовки', category:'Кроссовки', priceCoins:39980, stock:12, img:'images/ae86.jpg', featured:true },
+    { id:'p2', name:'Мега Наушники', category:'Наушники', priceCoins:19980, stock:20, img:'images/naushniki.jpg', featured:true },
+    { id:'p3', name:'Геймерская Мышь', category:'Периферия', priceCoins:14980, stock:35, img:'images/mouse1.jpg' },
+    { id:'p4', name:'Ultra Monitor 27" 144Hz', category:'Мониторы', priceCoins:99980, stock:7, img:'images/monik.jpg', featured:true },
+    { id:'p5', name:'Клавиатура RGB', category:'Периферия', priceCoins:24980, stock:40, img:'images/klava.jpg' },
+    { id:'p6', name:'Игровое Кресло', category:'Аксессуары', priceCoins:79980, stock:8, img:'images/chair.jpg' },
+    { id:'p7', name:'Ноутбук Nitro V15', category:'Ноутбуки', priceCoins:499980, stock:3, img:'images/nitrov15.jpg', featured:true },
+    { id:'p8', name:'Смартфон X9b', category:'Телефоны', priceCoins:299980, stock:6, img:'images/honor.jpg' },
+    { id:'p9', name:'Подарочная Карта 10k Coins', category:'Игры / Донат', priceCoins:10000, stock:999, img:'images/gift10.jpg' },
+    { id:'p10', name:'Геймпад Bluetooth', category:'Периферия', priceCoins:19980, stock:15, img:'images/gamepad.jpg' },
+    { id:'p11', name:'Пауэрбанк 20k mAh', category:'Аксессуары', priceCoins:17980, stock:25, img:'images/power.jpg' },
+    { id:'p12', name:'Ultra Monitor 34" Ultrawide', category:'Мониторы', priceCoins:189980, stock:4, img:'images/monik34.jpg' },
+    { id:'p13', name:'Микрофон USB', category:'Аксессуары', priceCoins:22980, stock:14, img:'images/micro.jpg' },
+    { id:'p14', name:'Коврик XXL', category:'Аксессуары', priceCoins:9980, stock:60, img:'images/carpet.jpg' },
+    { id:'p15', name:'Веб‑камера 1080p', category:'Аксессуары', priceCoins:15980, stock:22, img:'images/web.jpg' },
+    { id:'p16', name:'Наушники In‑Ear Pro', category:'Наушники', priceCoins:14980, stock:18, img:'images/earbuds.jpg' },
+    { id:'p17', name:'Колонка Портативная', category:'Аксессуары', priceCoins:21980, stock:16, img:'images/kolonka.jpg' },
+    { id:'p18', name:'SSD 1TB NVMe', category:'Аксессуары', priceCoins:79980, stock:10, img:'images/ssd.png' },
+    { id:'p19', name:'Мышь UltraLite', category:'Периферия', priceCoins:17980, stock:28, img:'images/mouse.jpg' },
+    { id:'p20', name:'Router Wi‑Fi 6', category:'Аксессуары', priceCoins:49980, stock:9, img:'images/router.jpg' },
+    { id:'p21', name:'Наушники Studio X', category:'Наушники', priceCoins:25980, stock:12, img:'images/ear.jpg' },
+    { id:'p22', name:'Кроссовки UltraRun', category:'Кроссовки', priceCoins:44980, stock:10, img:'images/run.png' },
+    { id:'p23', name:'Ковёр для стула', category:'Аксессуары', priceCoins:5980, stock:35, img:'images/carpet2.jpg' },
+    { id:'p24', name:'Мышь Ergo Pro', category:'Периферия', priceCoins:23980, stock:17, img:'images/ergo.jpg' },
+  ];
+
+  const DEFAULT_TASKS = [
+    { id:'t1', title:'Ежедневный вход', reward:500, type:'daily', lastCompleted:null },
+    { id:'t2', title:'Заполнить профиль (ник, аватар)', reward:2000, type:'one', completed:false },
+    { id:'t3', title:'Поделиться ссылкой на магазин (симуляция)', reward:1500, type:'repeat', cooldownHrs:12, lastCompleted:null },
+    { id:'t4', title:'Посмотреть мини‑обучение (30 сек)', reward:1200, type:'repeat', cooldownHrs:6, lastCompleted:null },
+    { id:'t5', title:'Купить любой товар', reward:1000, type:'one', completed:false },
+  ];
+
+  // ================== Utilities ==================
+  function ph(w,h,text){ return `https://via.placeholder.com/${w}x${h}?text=${encodeURIComponent(text||'UMSS')}` }
+  // Fallback картинка (встраиваемая SVG), если внешнее изображение не грузится
+  const FALLBACK_IMG = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+    <svg xmlns="http://www.w3.org/2000/svg" width="600" height="400">
+      <rect width="100%" height="100%" fill="#111"/>
+      <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#aaa" font-family="Arial" font-size="24">NO IMAGE</text>
+    </svg>
+  `);
+  function fmt(n){ return new Intl.NumberFormat('ru-RU').format(n) }
+  function nowISO(){ return new Date().toISOString() }
+  function hoursSince(iso){ if(!iso) return Infinity; return (Date.now()-new Date(iso).getTime())/36e5 }
+  function getLS(key, def){ try{ const v = localStorage.getItem(key); return v? JSON.parse(v): def }catch{ return def } }
+  function setLS(key, val){ try{ localStorage.setItem(key, JSON.stringify(val)) }catch{} }
+
+  function coinsToKZT(coins, exch){ const cpk = (exch||getExchange()).coinsPerKZT; return Math.round(coins / cpk) }
+  function kztToCoins(kzt, exch){ const cpk = (exch||getExchange()).coinsPerKZT; return Math.round((+kzt||0) * cpk) }
+
+  // State accessors
+  const getExchange = ()=> getLS(LS.EXCHANGE, DEFAULT_EXCHANGE);
+  const setExchange = (x)=> setLS(LS.EXCHANGE, x);
+  const getBalance = ()=> getLS(LS.BALANCE, 50000);
+  const setBalance = (x)=> setLS(LS.BALANCE, x);
+  const getCart = ()=> getLS(LS.CART, {});
+  const setCart = (x)=> setLS(LS.CART, x);
+  const getTx = ()=> getLS(LS.TX, []);
+  const setTx = (x)=> setLS(LS.TX, x);
+  const getTasks = ()=> getLS(LS.TASKS, DEFAULT_TASKS);
+  const setTasks = (x)=> setLS(LS.TASKS, x);
+  const getOrders = ()=> getLS(LS.ORDERS, []);
+  const setOrders = (x)=> setLS(LS.ORDERS, x);
+
+  // ================== Router (Tabs) ==================
+  const views = ['home','catalog','tasks','wallet','orders','about'];
+  const navTabs = document.querySelectorAll('nav .tab');
+  navTabs.forEach(btn=> btn.addEventListener('click', ()=> switchTab(btn.dataset.tab)) );
+
+  function switchTab(id){
+    views.forEach(v=> document.getElementById('view-'+v).classList.add('hidden'));
+    document.getElementById('view-'+id).classList.remove('hidden');
+    navTabs.forEach(b=> b.classList.toggle('active', b.dataset.tab===id));
+    if(id==='home') renderHome();
+    if(id==='catalog') renderCatalog();
+    if(id==='tasks') renderTasks();
+    if(id==='wallet') renderWallet();
+    if(id==='orders') renderOrders();
+    if(id==='about') renderAbout();
+    location.hash = id;
+  }
+
+  window.addEventListener('hashchange', ()=>{
+    const id = location.hash.replace('#','');
+    if(views.includes(id)) switchTab(id);
+  });
+
+  // ================== Header & Reset ==================
+  document.getElementById('resetAll').addEventListener('click', ()=>{
+    if(!confirm('Сбросить все данные магазина?')) return;
+    Object.values(LS).forEach(k=> localStorage.removeItem(k));
+    location.reload();
+  });
+
+  function renderHeader(){
+    const bal = getBalance();
+    const ex = getExchange();
+    document.getElementById('header-balance').textContent = `Баланс: ${fmt(bal)} Coins (~${fmt(coinsToKZT(bal, ex))} ₸)`;
+  }
+
+  // ================== Home ==================
+  function renderHome(){
+    renderHeader();
+    const featured = PRODUCTS.filter(p=> p.featured);
+    const el = document.getElementById('view-home');
+    el.innerHTML = `
+      <div class="row" style="margin-bottom:10px;">
+        <h2 style="margin:0">Рекомендуем</h2>
+      </div>
+      <div class="grid cols-4" id="home-grid"></div>
+    `;
+    const grid = el.querySelector('#home-grid');
+    grid.innerHTML = featured.map(p=> productCardHTML(p)).join('');
+    bindProductButtons(grid);
+  }
+
+  // ================== Catalog (with Cart inline) ==================
+  function renderCatalog(){
+    renderHeader();
+    const el = document.getElementById('view-catalog');
+    const ex = getExchange();
+    const cart = getCart();
+
+    el.innerHTML = `
+      <div class="card neon">
+        <div class="row-gap">
+          <input id="q" type="text" placeholder="Поиск..." />
+          <select id="cat">
+            <option>Все</option>
+            ${CATEGORIES.map(c=>`<option>${c}</option>`).join('')}
+          </select>
+          <label class="chip">Макс. цена: <span id="maxLbl">${fmt(500000)}</span> Coins</label>
+          <input id="maxPrice" type="range" min="5000" max="600000" step="5000" value="500000" />
+        </div>
+      </div>
+
+      <div class="card neon" style="margin-top:12px" id="cart-inline"></div>
+
+      <div class="grid cols-4" style="margin-top:12px" id="catalog-grid"></div>
+    `;
+
+    const q = el.querySelector('#q');
+    const cat = el.querySelector('#cat');
+    const max = el.querySelector('#maxPrice');
+    const maxLbl = el.querySelector('#maxLbl');
+
+    function apply(){
+      maxLbl.textContent = fmt(+max.value);
+      const list = PRODUCTS.filter(p => (cat.value==='Все' ? true : p.category===cat.value))
+        .filter(p=> p.priceCoins <= +max.value)
+        .filter(p=> p.name.toLowerCase().includes(q.value.trim().toLowerCase()));
+      const grid = el.querySelector('#catalog-grid');
+      grid.innerHTML = list.map(p=> productCardHTML(p)).join('');
+      bindProductButtons(grid);
+    }
+
+    q.addEventListener('input', apply);
+    cat.addEventListener('change', apply);
+    max.addEventListener('input', apply);
+
+    // Render cart inline
+    renderCartInline(el.querySelector('#cart-inline'));
+
+    // Initial products
+    apply();
+  }
+
+  function renderCartInline(container){
+    const ex = getExchange();
+    const cart = getCart();
+    const items = Object.entries(cart).map(([id, qty])=>{
+      const p = PRODUCTS.find(x=> x.id===id);
+      return p? { ...p, qty } : null;
+    }).filter(Boolean);
+
+    const total = items.reduce((s,it)=> s + it.qty*it.priceCoins, 0);
+
+    container.innerHTML = `
+      <div class="row" style="gap:8px; align-items:flex-start;">
+        <div>
+          <div class="row" style="gap:10px;">
+            <h3 style="margin:0">Корзина</h3>
+            <span class="chip">Всего: ${fmt(total)} Coins (~${fmt(coinsToKZT(total, ex))} ₸)</span>
+          </div>
+          ${items.length===0 ? `<div class="muted" style="margin-top:6px;">Пусто. Добавьте товары в корзину.</div>` : ''}
+        </div>
+        <div class="right">
+          <button class="btn" id="checkoutBtn" ${total<=0? 'disabled style="opacity:.6;cursor:not-allowed"':''}>Оплатить ${fmt(total)} Coins</button>
+        </div>
+      </div>
+      <div class="grid cols-3" style="margin-top:12px" id="cart-grid">
+        ${items.map(it => `
+          <div class="card product">
+            <div class="row" style="gap:10px;">
+              <img src="${it.img}" alt="${escapeHTML(it.name)}" style="width:120px;height:90px" referrerpolicy="no-referrer" loading="lazy" />
+              <div style="flex:1;">
+                <div style="font-weight:700">${escapeHTML(it.name)}</div>
+                <div class="cyan">${fmt(it.priceCoins)} Coins</div>
+                <div class="row-gap" style="margin-top:6px">
+                  <button class="btn ghost" data-act="qty-" data-id="${it.id}">−</button>
+                  <span>${it.qty}</span>
+                  <button class="btn ghost" data-act="qty+" data-id="${it.id}">+</button>
+                  <button class="btn" data-act="rm" data-id="${it.id}">Убрать</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+
+    container.querySelector('#checkoutBtn')?.addEventListener('click', ()=> onCheckout(total));
+
+    container.querySelector('#cart-grid')?.addEventListener('click', (e)=>{
+      const btn = e.target.closest('button'); if(!btn) return;
+      const id = btn.dataset.id; const act = btn.dataset.act;
+      const cart = getCart(); const qty = cart[id]||0;
+      if(act==='qty+' ){ cart[id] = qty+1; }
+      if(act==='qty-' ){ if(qty>1) cart[id]=qty-1; else delete cart[id]; }
+      if(act==='rm'  ){ delete cart[id]; }
+      setCart(cart); renderCartInline(container); renderHeader();
+    });
+  }
+
+  function onCheckout(totalCoins){
+    const bal = getBalance();
+    if(totalCoins<=0) return;
+    if(bal < totalCoins){ alert('Недостаточно средств. Пополните кошелёк.'); return; }
+
+    const cart = getCart();
+    const items = Object.entries(cart).map(([id, qty])=>{
+      const p = PRODUCTS.find(x=> x.id===id);
+      return { id, name: p?.name || id, qty, priceCoins: p?.priceCoins||0 };
+    });
+
+    setBalance(bal - totalCoins);
+
+    const tx = getTx();
+    tx.unshift({ id:'tx_'+Date.now(), type:'purchase', amount:-totalCoins, createdAt: nowISO(), meta:{ items } });
+    setTx(tx);
+
+    const orders = getOrders();
+    orders.unshift({ id:'ord_'+Date.now(), items, totalCoins, createdAt: nowISO(), status:'Оплачено' });
+    setOrders(orders);
+
+    setCart({});
+
+    // mark task t5
+    const tasks = getTasks();
+    const idx = tasks.findIndex(x=> x.id==='t5' && x.type==='one' && !x.completed);
+    if(idx!==-1){ tasks[idx] = { ...tasks[idx], completed:true }; setTasks(tasks); }
+
+    alert('Покупка успешна! Спасибо 🛒');
+    renderCatalog(); renderHeader();
+  }
+
+  // ================== Product Card ==================
+  function productCardHTML(p){
+    return `
+      <div class="card neon product">
+        <img src="${p.img}" alt="${escapeHTML(p.name)}" />
+        <h3 style="margin:10px 0 4px">${escapeHTML(p.name)}</h3>
+        <div class="muted">${escapeHTML(p.category)}</div>
+        <div style="margin-top:6px; font-weight:700;" class="cyan">${fmt(p.priceCoins)} Coins <span class="muted" style="font-weight:400">(~${fmt(coinsToKZT(p.priceCoins))} ₸)</span></div>
+        <div class="muted" style="font-size:12px; margin-top:2px;">В наличии: ${p.stock}</div>
+        <button class="btn" data-add="${p.id}" ${p.stock<=0? 'disabled style="opacity:.6;cursor:not-allowed"':''}>${p.stock>0? 'В корзину':'Нет в наличии'}</button>
+      </div>
+    `;
+  }
+
+  function bindProductButtons(root){
+    root.addEventListener('click', (e)=>{
+      const b = e.target.closest('button[data-add]'); if(!b) return;
+      const id = b.getAttribute('data-add');
+      const cart = getCart(); cart[id] = (cart[id]||0)+1; setCart(cart);
+      renderHeader();
+      // если мы на каталоге — обновим корзину
+      if(location.hash.replace('#','')==='catalog'){
+        const cont = document.querySelector('#view-catalog #cart-inline');
+        cont && renderCartInline(cont);
+      }
+    });
+  }
+
+  // ================== Tasks ==================
+  function canClaim(t){
+    if(t.type==='one') return !t.completed;
+    if(t.type==='daily') return hoursSince(t.lastCompleted) >= 20; // раз в ~день
+    if(t.type==='repeat') return hoursSince(t.lastCompleted) >= (t.cooldownHrs||6);
+    return false;
+  }
+
+  function renderTasks(){
+    renderHeader();
+    const el = document.getElementById('view-tasks');
+    const tasks = getTasks();
+
+    el.innerHTML = `
+      <h2 style="margin:0 0 10px">Задания и награды</h2>
+      <div class="grid cols-2" id="tasks-grid"></div>
+      <div class="muted" style="margin-top:10px; font-size:13px;">* Всё работает локально в браузере. Для продакшена подключите бэкенд‑валидацию.</div>
+    `;
+
+    const grid = el.querySelector('#tasks-grid');
+    grid.innerHTML = tasks.map(t=> `
+      <div class="card neon">
+        <div class="row" style="align-items:flex-start; gap:10px">
+          <div>
+            <div style="font-weight:700; font-size:18px">${escapeHTML(t.title)}</div>
+            <div class="cyan" style="font-weight:700">+${fmt(t.reward)} Coins</div>
+            <div class="muted" style="font-size:12px">Тип: ${t.type==='daily'?'Ежедневное': t.type==='one'?'Одноразовое':'Повторяемое'}</div>
+            ${(t.type==='daily' || t.type==='repeat') ? `<div class="muted" style="font-size:12px">Последнее получение: ${t.lastCompleted? new Date(t.lastCompleted).toLocaleString(): '—'}</div>`: ''}
+            ${t.type==='repeat' ? `<div class="muted" style="font-size:12px">КД: ${t.cooldownHrs} ч</div>`: ''}
+            ${t.type==='one' ? `<div class="muted" style="font-size:12px">Статус: ${t.completed? 'выполнено':'доступно'}</div>`: ''}
+          </div>
+          <button class="btn right" data-claim="${t.id}" ${canClaim(t)?'':'disabled style="opacity:.6;cursor:not-allowed"'}>Получить</button>
+        </div>
+      </div>
+    `).join('');
+
+    grid.addEventListener('click', (e)=>{
+      const b = e.target.closest('button[data-claim]'); if(!b) return;
+      const id = b.getAttribute('data-claim');
+      const tasks = getTasks(); const t = tasks.find(x=> x.id===id); if(!t) return;
+      if(!canClaim(t)) return;
+      setBalance(getBalance() + t.reward);
+      const tx = getTx(); tx.unshift({ id:'tx_'+Date.now(), type:'reward', amount:t.reward, createdAt:nowISO(), meta:{ taskId:t.id, title:t.title } }); setTx(tx);
+      const idx = tasks.findIndex(x=> x.id===id);
+      if(t.type==='one'){ tasks[idx] = { ...t, completed:true }; }
+      else { tasks[idx] = { ...t, lastCompleted: nowISO() }; }
+      setTasks(tasks);
+      renderTasks(); renderHeader();
+    });
+  }
+
+  // ================== Wallet ==================
+  function renderWallet(){
+    renderHeader();
+    const el = document.getElementById('view-wallet');
+    const bal = getBalance(); const ex = getExchange(); const tx = getTx();
+
+    el.innerHTML = `
+      <div class="grid cols-2">
+        <div class="card neon">
+          <div style="font-size:20px; font-weight:800;">Кошелёк</div>
+          <div style="margin-top:6px;">Баланс: <span class="cyan" style="font-weight:800;">${fmt(bal)}</span> Coins (~${fmt(coinsToKZT(bal, ex))} ₸)</div>
+          <div class="card" style="margin-top:12px;">
+            <div style="font-weight:700; margin-bottom:6px;">Купить Coins (симуляция)</div>
+            <div class="muted" style="font-size:13px;">Курс: 1 ₸ = ${ex.coinsPerKZT} Coins</div>
+            <div class="row-gap" style="margin-top:8px;">
+              <input id="kzt" type="number" value="1000" />
+              <button class="btn" id="buy">Пополнить</button>
+            </div>
+          </div>
+        </div>
+        <div class="card neon">
+          <div style="font-weight:700; margin-bottom:6px;">Настройка курса</div>
+          <div class="muted" style="font-size:13px;">Измените курс для теста цен.</div>
+          <div class="row-gap" style="margin-top:8px;">
+            <label class="chip">Coins за 1 ₸</label>
+            <input id="cpk" type="number" value="${ex.coinsPerKZT}" />
+            <button class="btn" id="saveEx">Сохранить</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card neon" style="margin-top:12px;">
+        <div style="font-size:18px; font-weight:800;">История операций</div>
+        <div id="tx-list" style="margin-top:8px"></div>
+      </div>
+    `;
+
+    el.querySelector('#buy').addEventListener('click', ()=>{
+      const kzt = +el.querySelector('#kzt').value || 0;
+      const coins = kztToCoins(kzt, ex);
+      if(coins<=0) return;
+      setBalance(getBalance() + coins);
+      const tx = getTx(); tx.unshift({ id:'tx_'+Date.now(), type:'topup', amount:coins, createdAt: nowISO(), meta:{ kzt } }); setTx(tx);
+      alert(`Зачислено ${fmt(coins)} Coins (симуляция)`);
+      renderWallet(); renderHeader();
+    });
+
+    el.querySelector('#saveEx').addEventListener('click', ()=>{
+      const cpk = Math.max(1, +el.querySelector('#cpk').value || 1);
+      setExchange({ coinsPerKZT: cpk });
+      alert('Курс сохранён');
+      renderWallet(); renderHeader();
+    });
+
+    const list = el.querySelector('#tx-list');
+    if(tx.length===0){ list.innerHTML = '<div class="muted">Пока пусто.</div>'; }
+    else {
+      list.innerHTML = tx.map(t=> `
+        <div class="card" style="display:flex; align-items:center; justify-content:space-between; margin-top:8px;">
+          <div>
+            <div style="font-weight:700;">${t.type==='reward'? 'Награда': t.type==='purchase'? 'Покупка' : 'Пополнение'}</div>
+            <div class="muted" style="font-size:12px;">${new Date(t.createdAt).toLocaleString()}</div>
+          </div>
+          <div class="${t.amount<0? 'danger':'success'}" style="font-weight:800;">${t.amount<0? '': '+'}${fmt(t.amount)} Coins</div>
+        </div>
+      `).join('');
+    }
+  }
+
+  // ================== Orders ==================
+  function renderOrders(){
+    renderHeader();
+    const el = document.getElementById('view-orders');
+    const orders = getOrders();
+    const ex = getExchange();
+
+    el.innerHTML = `
+      <h2 style="margin:0 0 10px">Мои покупки</h2>
+      <div id="ord-list"></div>
+    `;
+    const list = el.querySelector('#ord-list');
+    if(orders.length===0){ list.innerHTML = '<div class="muted">Нет покупок.</div>'; return; }
+
+    list.innerHTML = orders.map(o=> `
+      <div class="card neon" style="margin-bottom:10px;">
+        <div class="row">
+          <div>
+            <div style="font-weight:700;">Заказ ${o.id}</div>
+            <div class="muted" style="font-size:12px;">${new Date(o.createdAt).toLocaleString()}</div>
+            <div class="muted" style="font-size:12px;">Статус: ${o.status}</div>
+          </div>
+          <div class="cyan" style="font-weight:800;">${fmt(o.totalCoins)} Coins (~${fmt(coinsToKZT(o.totalCoins, ex))} ₸)</div>
+        </div>
+        <div class="grid cols-2" style="margin-top:10px;">
+          ${o.items.map(it=> `
+            <div class="card">
+              <div style="font-weight:700;">${escapeHTML(it.name)}</div>
+              <div class="muted">x${it.qty} • ${fmt(it.priceCoins)} Coins</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ================== About ==================
+  function renderAbout(){
+    renderHeader();
+    const el = document.getElementById('view-about');
+    el.innerHTML = `
+      <div class="card neon">
+        <div style="font-size:20px; font-weight:800; margin-bottom:6px">Контакты</div>
+        <p class="muted">По вопросам пишите в поддержку Ultra Mega Super Shop. Этот демо‑магазин работает целиком в вашем браузере (localStorage).</p>
+        <ul>
+          <li>Phone: +77717917982 </li>
+          <li>Email: er0shk4@gmail.com (демо)</li>
+          <li>Telegram: @EromaDon (симуляция)</li>
+        </ul>
+      </div>
+    `;
+  }
+
+  // ================== Helpers ==================
+  function escapeHTML(s){ return (''+s).replace(/[&<>"']/g, m=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[m])) }
+
+  // ================== Init ==================
+  // Ensure tasks exist
+  if(!localStorage.getItem(LS.TASKS)) setTasks(DEFAULT_TASKS);
+
+  // Initial route
+  const start = location.hash.replace('#','');
+  switchTab(views.includes(start)? start: 'home');
+})();
+</script>
+</body>
+</html>
